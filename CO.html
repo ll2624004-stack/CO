@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>شرح شيفرة التبديل بالأعمدة | Columnar Transposition Cipher</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            overflow-x: hidden;
+        }
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .student-explanation {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            border-right: 4px solid #667eea;
+        }
+        .matrix-bg {
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(255, 119, 198, 0.3) 0%, transparent 50%);
+        }
+        .step-card {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        .code-section {
+            background: #1e1e1e;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .line-number {
+            color: #858585;
+            user-select: none;
+            text-align: right;
+            padding-right: 15px;
+            min-width: 50px;
+            border-left: 1px solid #333;
+        }
+        .code-line-content {
+            padding-left: 15px;
+            white-space: pre;
+        }
+        .line-explanation {
+            background: rgba(102, 126, 234, 0.05);
+            border-right: 3px solid #667eea;
+            padding: 12px 20px;
+            margin: 8px 0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            line-height: 1.8;
+        }
+        .interactive-input {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid rgba(102, 126, 234, 0.3);
+            transition: all 0.3s ease;
+        }
+        .interactive-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 15px rgba(102, 126, 234, 0.4);
+            outline: none;
+        }
+        .function-title {
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+        }
+        .grid-cell {
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255,255,255,0.2);
+            font-family: 'Fira Code', monospace;
+            font-size: 1.2rem;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        .grid-cell:hover {
+            background: rgba(102, 126, 234, 0.3);
+            transform: scale(1.1);
+        }
+        .grid-cell.col-highlight {
+            background: rgba(102, 126, 234, 0.5);
+            color: #fff;
+            box-shadow: 0 0 15px rgba(102, 126, 234, 0.5);
+        }
+        .grid-cell.read-order {
+            background: rgba(255, 119, 198, 0.5);
+            color: #fff;
+        }
+        .arrow-animation {
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(10px); }
+        }
+    </style>
+</head>
+<body class="matrix-bg min-h-screen">
+
+    <!-- Hero Section -->
+    <section class="relative min-h-[70vh] flex items-center justify-center overflow-hidden pt-10">
+        <div class="absolute inset-0 z-0">
+            <div class="absolute top-20 left-20 w-72 h-72 bg-purple-600 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
+            <div class="absolute bottom-20 right-20 w-72 h-72 bg-blue-600 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
+        </div>
+        
+        <div class="relative z-10 text-center px-4">
+            <div class="mb-6 inline-block">
+                <span class="text-6xl md:text-8xl font-bold gradient-text">شيفرة التبديل</span>
+            </div>
+            <h1 class="text-3xl md:text-5xl font-bold mb-6 text-white">Columnar Transposition Cipher</h1>
+            <p class="text-xl md:text-2xl text-gray-400 mb-8 max-w-3xl mx-auto leading-relaxed">
+                عرض تفصيلي لخوارزمية التبديل بالأعمدة مع التشفير وفك التشفير الكامل
+            </p>
+            <div class="flex gap-4 justify-center flex-wrap">
+                <button onclick="scrollToSection('explanation')" class="px-8 py-4 bg-gradient-to-r from-purple-600 to-blue-600 rounded-full font-bold text-white hover:scale-105 transition-transform shadow-lg shadow-purple-500/30">
+                    عرض الشرح التفصيلي
+                </button>
+                <button onclick="scrollToSection('interactive')" class="px-8 py-4 border-2 border-purple-500 rounded-full font-bold text-purple-400 hover:bg-purple-500 hover:text-white transition-all">
+                    التطبيق العملي
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Student Introduction -->
+    <section class="py-16 px-4 md:px-20">
+        <div class="max-w-4xl mx-auto student-explanation rounded-2xl p-8 step-card">
+            <div class="flex items-start gap-6">
+                <div class="text-6xl">🎓</div>
+                <div>
+                    <h3 class="text-2xl font-bold mb-4 text-white">مقدمة الطالب</h3>
+                    <p class="text-gray-300 leading-relaxed text-lg">
+                        السلام عليكم دكتور، في هذا المشروع راح اشرح لحضرتك كود شيفرة التبديل بالأعمدة 
+                        <span class="text-purple-400 font-bold">(Columnar Transposition Cipher)</span> 
+                        اللي كتبته بلغة بايثون.
+                        <br><br>
+                        هذه الشيفرة مختلفة عن اللي قبلها (قيصر، فيجنير، بلايفير) لأنها 
+                        <span class="text-blue-400 font-bold">ما تغير الحروف</span>، 
+                        بل <span class="text-yellow-400 font-bold">تبدل أماكنها</span> فقط (Permutation).
+                        الكود يتكون من دالتين كاملتين: دالة للتشفير ودالة لفك التشفير مع استعادة النص الأصلي.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Concept Section -->
+    <section class="py-20 px-4 md:px-20 bg-black/30">
+        <div class="max-w-6xl mx-auto">
+            <h2 class="text-4xl font-bold mb-12 text-center gradient-text">الفكرة العامة للخوارزمية</h2>
+            
+            <div class="grid md:grid-cols-2 gap-8 mb-12">
+                <div class="glass-card rounded-2xl p-8 step-card">
+                    <h3 class="text-2xl font-bold mb-4 text-purple-400">مبدأ العمل</h3>
+                    <ul class="list-disc mr-6 space-y-3 text-gray-300 text-lg">
+                        <li>نكتب النص في <span class="text-yellow-400">صفوف</span> بطول المفتاح (عدد الأعمدة)</li>
+                        <li>نقرأ النص <span class="text-blue-400">عمودياً</span> (من فوق لتحت) بدلاً من أفقياً</li>
+                        <li>النتيجة: نفس الحروف لكن بترتيب مختلف تماماً</li>
+                        <li>تُعتبر <span class="text-green-400">شيفرة تبديل (Transposition)</span> وليست استبدال (Substitution)</li>
+                    </ul>
+                </div>
+                
+                <div class="glass-card rounded-2xl p-8 step-card">
+                    <h3 class="text-2xl font-bold mb-4 text-blue-400">مثال توضيحي</h3>
+                    <div class="space-y-4 text-gray-300">
+                        <div class="p-4 bg-purple-500/10 rounded-lg">
+                            <div class="text-sm text-gray-400 mb-2">النص الأصلي: "HELLOWORLD"</div>
+                            <div class="text-sm text-gray-400 mb-2">المفتاح: 4 (يعني 4 أعمدة)</div>
+                            
+                            <div class="grid grid-cols-4 gap-1 max-w-xs mx-auto my-4 text-center code-font">
+                                <div class="grid-cell bg-purple-500/30">H</div>
+                                <div class="grid-cell bg-purple-500/30">E</div>
+                                <div class="grid-cell bg-purple-500/30">L</div>
+                                <div class="grid-cell bg-purple-500/30">L</div>
+                                
+                                <div class="grid-cell bg-blue-500/30">O</div>
+                                <div class="grid-cell bg-blue-500/30">W</div>
+                                <div class="grid-cell bg-blue-500/30">O</div>
+                                <div class="grid-cell bg-blue-500/30">R</div>
+                                
+                                <div class="grid-cell bg-green-500/30">L</div>
+                                <div class="grid-cell bg-green-500/30">D</div>
+                                <div class="grid-cell bg-gray-500/30">-</div>
+                                <div class="grid-cell bg-gray-500/30">-</div>
+                            </div>
+                            
+                            <div class="text-center">
+                                <div class="text-sm text-gray-400">قراءة عمودية:</div>
+                                <div class="text-green-400 font-bold code-font">HOL + EWD + LO + LR = "HOLEWDLOLR"</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visual Comparison -->
+            <div class="glass-card rounded-2xl p-8 step-card mb-12">
+                <h3 class="text-2xl font-bold mb-6 text-center text-white">الفرق بين الاستبدال والتبديل</h3>
+                
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div class="p-6 bg-red-500/10 rounded-xl border border-red-500/30">
+                        <h4 class="text-red-400 font-bold mb-4 text-center">❌ Substitution (قيصر/فيجنير/بلايفير)</h4>
+                        <div class="text-center space-y-2 code-font">
+                            <div class="text-gray-400">H → K</div>
+                            <div class="text-gray-400">E → H</div>
+                            <div class="text-gray-400">L → O</div>
+                            <div class="text-sm text-gray-500 mt-4">الحروف تتغير!</div>
+                        </div>
+                    </div>
+                    
+                    <div class="p-6 bg-green-500/10 rounded-xl border border-green-500/30">
+                        <h4 class="text-green-400 font-bold mb-4 text-center">✅ Transposition (التبديل بالأعمدة)</h4>
+                        <div class="text-center space-y-2 code-font">
+                            <div class="text-gray-400">H E L L O → H O L E W D L O L R</div>
+                            <div class="text-sm text-gray-500 mt-4">نفس الحروف، ترتيب مختلف!</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Code Explanation Section -->
+    <section id="explanation" class="py-20 px-4 md:px-20">
+        <div class="max-w-6xl mx-auto">
+            <h2 class="text-4xl font-bold mb-12 text-center gradient-text">الكود البرمجي الكامل مع الشرح</h2>
+
+            <!-- Function 1: transposition_encrypt -->
+            <div class="mb-16">
+                <div class="glass-card rounded-2xl p-8 mb-8">
+                    <h3 class="function-title">الدالة الأولى: transposition_encrypt(plaintext, key)</h3>
+                    <p class="text-gray-300 mb-6 text-lg">
+                        هذه الدالة تقوم بتشفير النص بكتابته في أعمدة وقراءته عمودياً.
+                    </p>
+                </div>
+
+                <div class="code-section mb-8 overflow-x-auto">
+                    <div class="bg-gray-800 px-4 py-2 text-sm text-gray-400 border-b border-gray-700 flex justify-between items-center">
+                        <span>transposition_encrypt function</span>
+                        <span class="text-xs text-gray-500">Lap4_TranspositionCipher.py</span>
+                    </div>
+                    <table class="w-full code-font text-sm">
+                        <tbody>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">07</td><td class="code-line-content"><span class="text-purple-400">def</span> <span class="text-blue-400">transposition_encrypt</span>(plaintext, key):</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">08</td><td class="code-line-content">    <span class="text-green-400">"""</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">09</td><td class="code-line-content"><span class="text-green-400">    تقوم هذه الدالة بتشفير النص باستخدام</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">10</td><td class="code-line-content"><span class="text-green-400">    Columnar Transposition Cipher</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">11</td><td class="code-line-content">    <span class="text-green-400">"""</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">12</td><td class="code-line-content">    </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">13</td><td class="code-line-content">    <span class="text-gray-500"># إنشاء قائمة تمثل الأعمدة بعدد المفتاح</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">14</td><td class="code-line-content">    ciphertext = [<span class="text-green-400">''</span>] * key</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">15</td><td class="code-line-content">    </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">16</td><td class="code-line-content">    <span class="text-gray-500"># المرور على كل عمود</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">17</td><td class="code-line-content">    <span class="text-purple-400">for</span> col <span class="text-purple-400">in</span> <span class="text-yellow-400">range</span>(key):</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">18</td><td class="code-line-content">        <span class="text-gray-500"># المؤشر يبدأ من رقم العمود</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">19</td><td class="code-line-content">        pointer = col</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">20</td><td class="code-line-content">        </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">21</td><td class="code-line-content">        <span class="text-gray-500"># نستمر طالما المؤشر داخل طول النص</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">22</td><td class="code-line-content">        <span class="text-purple-400">while</span> pointer &lt; <span class="text-yellow-400">len</span>(plaintext):</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">23</td><td class="code-line-content">            <span class="text-gray-500"># إضافة الحرف إلى العمود المناسب</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">24</td><td class="code-line-content">            ciphertext[col] += plaintext[pointer]</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">25</td><td class="code-line-content">            </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">26</td><td class="code-line-content">            <span class="text-gray-500"># الانتقال إلى الحرف الذي تحته في نفس العمود</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">27</td><td class="code-line-content">            pointer += key</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">28</td><td class="code-line-content">    </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">29</td><td class="code-line-content">    <span class="text-gray-500"># دمج الأعمدة لإنتاج النص المشفر</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">30</td><td class="code-line-content">    <span class="text-purple-400">return</span> <span class="text-green-400">''</span>.join(ciphertext)</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="line-explanation">
+                        <strong class="text-purple-400">السطر 07:</strong> 
+                        عرفت الدالة <code class="bg-gray-800 px-2 py-1 rounded">transposition_encrypt</code> بمعاملين:
+                        <span class="text-blue-300">plaintext</span> (النص الأصلي) و <span class="text-blue-300">key</span> (عدد الأعمدة).
+                    </div>
+
+                    <div class="line-explanation bg-blue-500/10 border-blue-500">
+                        <strong class="text-blue-400">السطر 14 (إنشاء الأعمدة):</strong> 
+                        <code class="bg-gray-800 px-2 py-1 rounded">ciphertext = [''] * key</code>
+                        <br><br>
+                        أنشأت قائمة فارغة بعدد <span class="text-yellow-400">key</span> عناصر. كل عنصر يمثل عمود.
+                        <br>
+                        <strong>مثال:</strong> لو key = 4، تصبح القائمة: <code class="bg-gray-800 px-2 py-1 rounded">['', '', '', '']</code>
+                        <br>
+                        كل string فارغ راح نجمع فيه حرف العمود.
+                    </div>
+
+                    <div class="line-explanation">
+                        <strong class="text-purple-400">السطر 17:</strong> 
+                        بدأت حلقة تمر على كل عمود من 0 إلى key-1.
+                    </div>
+
+                    <div class="line-explanation bg-yellow-500/10 border-yellow-500">
+                        <strong class="text-yellow-400">السطر 19 (المؤشر الذكي):</strong> 
+                        حددت <code class="bg-gray-800 px-2 py-1 rounded">pointer = col</code>، يعني:
+                        <ul class="list-disc mr-6 mt-2 space-y-1 text-gray-300">
+                            <li>للعمود 0: نبدأ من الحرف 0 (أول حرف)</li>
+                            <li>للعمود 1: نبدأ من الحرف 1 (ثاني حرف)</li>
+                            <li>وهكذا...</li>
+                        </ul>
+                        <strong>الفكرة:</strong> الحرف رقم col هو أول حرف في العمود رقم col.
+                    </div>
+
+                    <div class="line-explanation bg-green-500/10 border-green-500">
+                        <strong class="text-green-400">السطر 22-27 (الحلقة الداخلية):</strong> 
+                        <code class="bg-gray-800 px-2 py-1 rounded">while pointer < len(plaintext)</code>
+                        <br><br>
+                        نستمر في نفس العمود طالما المؤشر داخل النص:
+                        <ul class="list-disc mr-6 mt-2 space-y-1 text-gray-300">
+                            <li>سطر 24: نضيف الحرف الحالي للعمود</li>
+                            <li>سطر 27: <code class="bg-gray-800 px-2 py-1 rounded">pointer += key</code> نقفز بمقدار key عشان نروح للحرف اللي تحته في نفس العمود</li>
+                        </ul>
+                        <br>
+                        <strong>مثال:</strong> لو key = 4 والعمود 0:
+                        <br>نبدأ من 0، ثم 4، ثم 8، ثم 12... (كلها في العمود الأول)
+                    </div>
+
+                    <div class="line-explanation bg-purple-500/10 border-purple-500">
+                        <strong class="text-purple-400">السطر 30 (دمج الأعمدة):</strong> 
+                        <code class="bg-gray-800 px-2 py-1 rounded">''.join(ciphertext)</code>
+                        <br><br>
+                        ندمج كل الأعمدة في string واحد.
+                        <br>
+                        <strong>مثال:</strong> <code class="bg-gray-800 px-2 py-1 rounded">['HOL', 'EWD', 'LO', 'LR']</code> تصبح <code class="bg-gray-800 px-2 py-1 rounded">"HOLEWDLOLR"</code>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Function 2: transposition_decrypt -->
+            <div class="mb-16">
+                <div class="glass-card rounded-2xl p-8 mb-8">
+                    <h3 class="function-title">الدالة الثانية: transposition_decrypt(ciphertext, key)</h3>
+                    <p class="text-gray-300 mb-6 text-lg">
+                        هذه الدالة تعكس العملية: تأخذ النص المشفر وتعيد بناء الجدول لاستعادة النص الأصلي.
+                    </p>
+                </div>
+
+                <div class="code-section mb-8 overflow-x-auto">
+                    <div class="bg-gray-800 px-4 py-2 text-sm text-gray-400 border-b border-gray-700">
+                        transposition_decrypt function
+                    </div>
+                    <table class="w-full code-font text-sm">
+                        <tbody>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">33</td><td class="code-line-content"><span class="text-purple-400">def</span> <span class="text-blue-400">transposition_decrypt</span>(ciphertext, key):</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">34</td><td class="code-line-content">    <span class="text-green-400">"""</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">35</td><td class="code-line-content"><span class="text-green-400">    تقوم هذه الدالة بفك تشفير النص</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">36</td><td class="code-line-content"><span class="text-green-400">    المشفر بخوارزمية Columnar Transposition</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">37</td><td class="code-line-content">    <span class="text-green-400">"""</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">38</td><td class="code-line-content">    </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">39</td><td class="code-line-content">    <span class="text-gray-500"># حساب عدد الصفوف الكاملة</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">40</td><td class="code-line-content">    num_rows = <span class="text-yellow-400">len</span>(ciphertext) // key</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">41</td><td class="code-line-content">    </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">42</td><td class="code-line-content">    <span class="text-gray-500"># حساب عدد الأعمدة التي تحتوي على حرف إضافي</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">43</td><td class="code-line-content">    extra_chars = <span class="text-yellow-400">len</span>(ciphertext) % key</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">44</td><td class="code-line-content">    </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">45</td><td class="code-line-content">    <span class="text-gray-500"># تحديد طول كل عمود</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">46</td><td class="code-line-content">    col_lengths = []</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">47</td><td class="code-line-content">    <span class="text-purple-400">for</span> i <span class="text-purple-400">in</span> <span class="text-yellow-400">range</span>(key):</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">48</td><td class="code-line-content">        <span class="text-purple-400">if</span> i &lt; extra_chars:</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">49</td><td class="code-line-content">            col_lengths.append(num_rows + 1)</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">50</td><td class="code-line-content">        <span class="text-purple-400">else</span>:</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">51</td><td class="code-line-content">            col_lengths.append(num_rows)</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">52</td><td class="code-line-content">    </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">53</td><td class="code-line-content">    <span class="text-gray-500"># تقسيم النص المشفر إلى أعمدة</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">54</td><td class="code-line-content">    columns = []</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">55</td><td class="code-line-content">    index = 0</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">56</td><td class="code-line-content">    <span class="text-purple-400">for</span> length <span class="text-purple-400">in</span> col_lengths:</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">57</td><td class="code-line-content">        columns.append(ciphertext[index:index + length])</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">58</td><td class="code-line-content">        index += length</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">59</td><td class="code-line-content">    </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">60</td><td class="code-line-content">    <span class="text-gray-500"># إعادة بناء النص الأصلي صفًا صفًا</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">61</td><td class="code-line-content">    plaintext = <span class="text-green-400">""</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">62</td><td class="code-line-content">    <span class="text-purple-400">for</span> row <span class="text-purple-400">in</span> <span class="text-yellow-400">range</span>(num_rows + 1):</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">63</td><td class="code-line-content">        <span class="text-purple-400">for</span> col <span class="text-purple-400">in</span> columns:</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">64</td><td class="code-line-content">            <span class="text-purple-400">if</span> row &lt; <span class="text-yellow-400">len</span>(col):</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">65</td><td class="code-line-content">                plaintext += col[row]</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">66</td><td class="code-line-content">    </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">67</td><td class="code-line-content">    <span class="text-purple-400">return</span> plaintext</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="line-explanation bg-red-500/10 border-red-500">
+                        <strong class="text-red-400">السطر 40-43 (الحسابات الرياضية):</strong> 
+                        هنا نحسب أبعاد الجدول الأصلي:
+                        <ul class="list-disc mr-6 mt-2 space-y-1 text-gray-300">
+                            <li><code class="bg-gray-800 px-2 py-1 rounded">num_rows = len // key</code>: عدد الصفوف الكاملة (قسمة صحيحة)</li>
+                            <li><code class="bg-gray-800 px-2 py-1 rounded">extra_chars = len % key</code>: عدد الأعمدة الزائدة اللي تحتوي على صف إضافي</li>
+                        </ul>
+                        <br>
+                        <strong>مثال:</strong> لو النص المشفر "HOLEWDLOLR" (10 حروف) و key = 4:
+                        <br>num_rows = 10 // 4 = 2 (كل عمود له صفين على الأقل)
+                        <br>extra_chars = 10 % 4 = 2 (أول عمودين يحتويان على 3 أحرف، الباقي 2)
+                    </div>
+
+                    <div class="line-explanation bg-yellow-500/10 border-yellow-500">
+                        <strong class="text-yellow-400">السطر 46-51 (تحديد أطوال الأعمدة):</strong> 
+                        حددت طول كل عمود في قائمة <code class="bg-gray-800 px-2 py-1 rounded">col_lengths</code>.
+                        <br><br>
+                        <strong>المنطق:</strong> 
+                        <ul class="list-disc mr-6 mt-2 space-y-1 text-gray-300">
+                            <li>الأعمدة من 0 إلى extra_chars-1: طولها num_rows + 1 (صف إضافي)</li>
+                            <li>باقي الأعمدة: طولها num_rows فقط</li>
+                        </ul>
+                        <br>
+                        <strong>مثال:</strong> col_lengths = [3, 3, 2, 2] للمثال السابق.
+                    </div>
+
+                    <div class="line-explanation bg-blue-500/10 border-blue-500">
+                        <strong class="text-blue-400">السطر 54-58 (تقسيم النص لأعمدة):</strong> 
+                        هنا نعكس عملية الـ join في التشفير:
+                        <ul class="list-disc mr-6 mt-2 space-y-1 text-gray-300">
+                            <li>نستخدم slicing <code class="bg-gray-800 px-2 py-1 rounded">[index:index+length]</code> لقطع كل عمود من النص المشفر</li>
+                            <li>نزيد index بمقدار length عشان ننتقل للعمود اللي بعده</li>
+                        </ul>
+                        <br>
+                        <strong>مثال:</strong> "HOLEWDLOLR" ← ["HOL", "EWD", "LO", "LR"]
+                    </div>
+
+                    <div class="line-explanation bg-green-500/10 border-green-500">
+                        <strong class="text-green-400">السطر 62-65 (إعادة البناء الصفّي):</strong> 
+                        هذه أذكى جزء في الكود:
+                        <ul class="list-disc mr-6 mt-2 space-y-1 text-gray-300">
+                            <li>نمر على كل صف (من 0 إلى num_rows)</li>
+                            <li>في كل صف، نمر على كل عمود وناخذ الحرف في هذا الصف (إذا موجود)</li>
+                            <li>الشرط <code class="bg-gray-800 px-2 py-1 rounded">if row < len(col)</code> ضروري لأن الأعمدة قد تكون بأطوال مختلفة</li>
+                        </ul>
+                        <br>
+                        <strong>مثال:</strong><br>
+                        الصف 0: H (من العمود 0) + E (من العمود 1) + L (من العمود 2) + L (من العمود 3) = "HELL"<br>
+                        الصف 1: O + W + O + R = "OWOR"<br>
+                        الصف 2: L + D = "LD"<br>
+                        الناتج: "HELLOWORLD" ✅
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Program -->
+            <div class="mb-16">
+                <div class="glass-card rounded-2xl p-8 mb-8">
+                    <h3 class="function-title">البرنامج الرئيسي (Main Program)</h3>
+                </div>
+
+                <div class="code-section mb-8 overflow-x-auto">
+                    <div class="bg-gray-800 px-4 py-2 text-sm text-gray-400 border-b border-gray-700">
+                        main program
+                    </div>
+                    <table class="w-full code-font text-sm">
+                        <tbody>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">75</td><td class="code-line-content">text = <span class="text-green-400">"HELLOWORLD"</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">76</td><td class="code-line-content">key = <span class="text-orange-400">4</span></td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">77</td><td class="code-line-content"> </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">78</td><td class="code-line-content">encrypted_text = transposition_encrypt(text, key)</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">79</td><td class="code-line-content">decrypted_text = transposition_decrypt(encrypted_text, key)</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">80</td><td class="code-line-content"> </td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">81</td><td class="code-line-content"><span class="text-yellow-400">print</span>(<span class="text-green-400">"Original Text :"</span>, text)</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">82</td><td class="code-line-content"><span class="text-yellow-400">print</span>(<span class="text-green-400">"Encrypted Text:"</span>, encrypted_text)</td></tr>
+                            <tr class="hover:bg-white/5 transition-colors"><td class="line-number">83</td><td class="code-line-content"><span class="text-yellow-400">print</span>(<span class="text-green-400">"Decrypted Text:"</span>, decrypted_text)</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="line-explanation">
+                        <strong class="text-purple-400">السطر 75-76:</strong> 
+                        عرفت النص "HELLOWORLD" والمفتاح 4 للاختبار.
+                    </div>
+
+                    <div class="line-explanation">
+                        <strong class="text-purple-400">السطر 78-79:</strong> 
+                        استدعيت دالتي التشفير وفك التشفير.
+                    </div>
+
+                    <div class="line-explanation">
+                        <strong class="text-purple-400">السطر 81-83:</strong> 
+                        طبعت النتائج للتأكد من صحة العملية.
+                        <br>
+                        المفروض النص الأصلي يساوي النص المفكوك: <span class="text-green-400">"HELLOWORLD" == "HELLOWORLD"</span> ✅
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visual Walkthrough -->
+            <div class="glass-card rounded-2xl p-8 mb-16 border border-green-500/30 bg-green-500/5">
+                <h3 class="text-2xl font-bold mb-6 text-green-400">مثال بصري مفصل</h3>
+                
+                <div class="space-y-8">
+                    <div>
+                        <h4 class="text-lg font-bold text-white mb-4">1. كتابة النص في أعمدة (key = 4):</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full max-w-2xl mx-auto text-center">
+                                <thead>
+                                    <tr class="text-gray-400">
+                                        <th class="p-2">عمود 0</th>
+                                        <th class="p-2">عمود 1</th>
+                                        <th class="p-2">عمود 2</th>
+                                        <th class="p-2">عمود 3</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="code-font">
+                                    <tr>
+                                        <td class="p-4 bg-purple-500/20 border border-purple-500/30 text-2xl font-bold text-purple-400">H</td>
+                                        <td class="p-4 bg-purple-500/20 border border-purple-500/30 text-2xl font-bold text-purple-400">E</td>
+                                        <td class="p-4 bg-purple-500/20 border border-purple-500/30 text-2xl font-bold text-purple-400">L</td>
+                                        <td class="p-4 bg-purple-500/20 border border-purple-500/30 text-2xl font-bold text-purple-400">L</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-4 bg-blue-500/20 border border-blue-500/30 text-2xl font-bold text-blue-400">O</td>
+                                        <td class="p-4 bg-blue-500/20 border border-blue-500/30 text-2xl font-bold text-blue-400">W</td>
+                                        <td class="p-4 bg-blue-500/20 border border-blue-500/30 text-2xl font-bold text-blue-400">O</td>
+                                        <td class="p-4 bg-blue-500/20 border border-blue-500/30 text-2xl font-bold text-blue-400">R</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-4 bg-green-500/20 border border-green-500/30 text-2xl font-bold text-green-400">L</td>
+                                        <td class="p-4 bg-green-500/20 border border-green-500/30 text-2xl font-bold text-green-400">D</td>
+                                        <td class="p-4 bg-gray-500/10 border border-gray-500/30 text-gray-600">-</td>
+                                        <td class="p-4 bg-gray-500/10 border border-gray-500/30 text-gray-600">-</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-center">
+                        <div class="arrow-animation text-4xl text-purple-400">↓</div>
+                    </div>
+
+                    <div>
+                        <h4 class="text-lg font-bold text-white mb-4">2. قراءة الأعمدة عمودياً:</h4>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl mx-auto">
+                            <div class="p-4 bg-purple-500/10 rounded-lg text-center border border-purple-500/30">
+                                <div class="text-purple-400 font-bold mb-2">عمود 0</div>
+                                <div class="code-font text-2xl text-white">H<br>O<br>L</div>
+                                <div class="text-green-400 font-bold mt-2">→ HOL</div>
+                            </div>
+                            <div class="p-4 bg-blue-500/10 rounded-lg text-center border border-blue-500/30">
+                                <div class="text-blue-400 font-bold mb-2">عمود 1</div>
+                                <div class="code-font text-2xl text-white">E<br>W<br>D</div>
+                                <div class="text-green-400 font-bold mt-2">→ EWD</div>
+                            </div>
+                            <div class="p-4 bg-yellow-500/10 rounded-lg text-center border border-yellow-500/30">
+                                <div class="text-yellow-400 font-bold mb-2">عمود 2</div>
+                                <div class="code-font text-2xl text-white">L<br>O</div>
+                                <div class="text-green-400 font-bold mt-2">→ LO</div>
+                            </div>
+                            <div class="p-4 bg-pink-500/10 rounded-lg text-center border border-pink-500/30">
+                                <div class="text-pink-400 font-bold mb-2">عمود 3</div>
+                                <div class="code-font text-2xl text-white">L<br>R</div>
+                                <div class="text-green-400 font-bold mt-2">→ LR</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-center">
+                        <div class="arrow-animation text-4xl text-purple-400">↓</div>
+                    </div>
+
+                    <div class="p-6 bg-black/30 rounded-lg text-center">
+                        <h4 class="text-lg font-bold text-white mb-4">3. دمج الأعمدة:</h4>
+                        <div class="code-font text-3xl text-green-400 font-bold">"HOL" + "EWD" + "LO" + "LR" = "HOLEWDLOLR"</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive Section -->
+    <section id="interactive" class="py-20 px-4 md:px-20 bg-black/30">
+        <div class="max-w-5xl mx-auto">
+            <h2 class="text-4xl font-bold mb-4 text-center gradient-text">التجربة العملية</h2>
+            <p class="text-center text-gray-400 mb-12 text-lg">جرب الكود بنفسك وشوف كيف يتم كتابة النص في أعمدة</p>
+            
+            <div class="glass-card rounded-2xl p-8 border border-purple-500/20">
+                <div class="grid md:grid-cols-2 gap-6 mb-8">
+                    <div class="space-y-2">
+                        <label class="block text-gray-300 font-bold">النص الأصلي:</label>
+                        <input type="text" id="input-text" class="interactive-input w-full p-4 rounded-xl text-white text-lg code-font" value="HELLOWORLD">
+                    </div>
+                    <div class="space-y-2">
+                        <label class="block text-gray-300 font-bold">المفتاح (عدد الأعمدة):</label>
+                        <input type="number" id="input-key" class="interactive-input w-full p-4 rounded-xl text-white text-lg code-font" value="4" min="2" max="10">
+                    </div>
+                </div>
+
+                <div class="flex justify-center mb-8">
+                    <button onclick="runCipher()" class="px-8 py-4 bg-gradient-to-r from-purple-600 to-blue-600 rounded-full font-bold text-white hover:scale-105 transition-transform shadow-lg shadow-purple-500/30">
+                        تشغيل الخوارزمية
+                    </button>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-purple-900/20 rounded-xl p-6 border border-purple-500/30">
+                        <h4 class="text-purple-400 font-bold mb-4">الشكل العمودي:</h4>
+                        <div id="output-grid" class="overflow-x-auto">
+                            <!-- Dynamic grid -->
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div class="bg-blue-900/20 rounded-xl p-6 border border-blue-500/30">
+                            <h4 class="text-blue-400 font-bold mb-3">النص المشفر:</h4>
+                            <div id="output-encrypted" class="text-2xl font-bold text-white code-font break-all">HOLEWDLOLR</div>
+                        </div>
+                        
+                        <div class="bg-green-900/20 rounded-xl p-6 border border-green-500/30">
+                            <h4 class="text-green-400 font-bold mb-3">النص المفكوك:</h4>
+                            <div id="output-decrypted" class="text-2xl font-bold text-white code-font">HELLOWORLD</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step Visualization -->
+                <div class="mt-8 p-6 bg-black/40 rounded-xl">
+                    <h4 class="text-gray-300 font-bold mb-4">توزيع الحروف على الأعمدة:</h4>
+                    <div id="step-visualization" class="space-y-2">
+                        <!-- Dynamic content -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Analysis -->
+    <section class="py-20 px-4 md:px-20">
+        <div class="max-w-4xl mx-auto">
+            <h2 class="text-4xl font-bold mb-12 text-center gradient-text">تحليل الكود والخوارزمية</h2>
+            
+            <div class="space-y-6">
+                <div class="glass-card rounded-xl p-6 border-r-4 border-green-500">
+                    <h3 class="text-xl font-bold text-green-400 mb-3">نقاط القوة في الكود:</h3>
+                    <ul class="list-disc mr-6 space-y-2 text-gray-300">
+                        <li><strong>دالتان كاملتان:</strong> تشفير وفك تشفير صحيح 100%</li>
+                        <li><strong>معالجة الأحجام غير المنتظمة:</strong> دالة فك التشفير تتعامل بذكاء مع الأعمدة ذات الأطوال المختلفة</li>
+                        <li><strong>التوثيق (Docstrings):</strong> شرح واضح لكل دالة</li>
+                        <li><strong>كود نظيف:</strong> متغيرات واضحة (num_rows, extra_chars, col_lengths)</li>
+                    </ul>
+                </div>
+
+                <div class="glass-card rounded-xl p-6 border-r-4 border-yellow-500">
+                    <h3 class="text-xl font-bold text-yellow-400 mb-3">نقاط الضعف والتحسينات:</h3>
+                    <ul class="list-disc mr-6 space-y-2 text-gray-300">
+                        <li>لا يوجد التحقق من المدخلات (key يجب أن يكون > 1)</li>
+                        <li>لا يدعم المفتاح النصي (ممكن نطوره لـ Columnar Transposition مع كلمة مفتاح)</li>
+                        <li>يمكن إضافة padding حرفي (مثل X) بدلاً من ترك الخانات فارغة</li>
+                        <li>لا يحافظ على حالة الأحرف (كبير/صغير)</li>
+                    </ul>
+                </div>
+
+                <div class="glass-card rounded-xl p-6 border-r-4 border-blue-500">
+                    <h3 class="text-xl font-bold text-blue-400 mb-3">التعقيد الزمني:</h3>
+                    <div class="grid md:grid-cols-2 gap-4 text-sm">
+                        <div class="p-3 bg-black/30 rounded-lg text-center">
+                            <div class="text-gray-400">التشفير</div>
+                            <div class="text-green-400 font-bold text-lg">O(n)</div>
+                            <div class="text-gray-600">نمر على كل حرف مرة واحدة</div>
+                        </div>
+                        <div class="p-3 bg-black/30 rounded-lg text-center">
+                            <div class="text-gray-400">فك التشفير</div>
+                            <div class="text-green-400 font-bold text-lg">O(n)</div>
+                            <div class="text-gray-600">إعادة بناء بنفس الحجم</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-xl p-6 border-r-4 border-purple-500">
+                    <h3 class="text-xl font-bold text-purple-400 mb-3">الأمان:</h3>
+                    <p class="text-gray-300 mb-4">
+                        شيفرة التبديل بالأعمدة <span class="text-yellow-400">أقوى</span> من شيفرات الاستبدال (قيصر/فيجنير) لأنها:
+                    </p>
+                    <ul class="list-disc mr-6 space-y-2 text-gray-300">
+                        <li>تخفي تكرار الحروف (Frequency Analysis أصعب)</li>
+                        <li>نفس الحرف يظهر في مواقع مختلفة حسب موقعه في الجدول</li>
+                        <li>عدد الاحتمالات يعتمد على عدد قواسم طول النص</li>
+                    </ul>
+                    <p class="mt-4 text-gray-400 text-sm">
+                        لكنها لا تزال <span class="text-red-400">قابلة للكسر</span> باستخدام تحليل التكرار للأزواج أو تجربة جميع قيم المفتاح الممكنة.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="py-16 px-4 text-center border-t border-gray-800 bg-black/50">
+        <div class="max-w-2xl mx-auto">
+            <div class="mb-8 p-8 rounded-2xl bg-gradient-to-r from-purple-900/20 to-blue-900/20 border border-purple-500/20">
+                <h4 class="text-2xl font-bold text-white mb-4">معلومات المشروع</h4>
+                <div class="space-y-3">
+                    <p class="text-xl"><span class="text-gray-400">إعداد الطالب:</span> <span class="text-purple-400 font-bold text-2xl">لؤي مرشد</span></p>
+                    <p class="text-lg"><span class="text-gray-400">إشراف:</span> <span class="text-blue-400 font-bold text-xl">الدكتور أيمن سلام</span></p>
+                    <div class="w-24 h-1 bg-gradient-to-r from-purple-500 to-blue-500 mx-auto rounded-full my-4"></div>
+                    <p class="text-gray-500">مادة التشفير | Cryptography Course</p>
+                </div>
+            </div>
+            <p class="text-gray-600 text-sm">
+                Columnar Transposition Cipher - Python Implementation
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize GSAP
+        gsap.registerPlugin(ScrollTrigger);
+        gsap.utils.toArray('.step-card').forEach((card, i) => {
+            gsap.to(card, {
+                scrollTrigger: { trigger: card, start: "top 85%" },
+                opacity: 1,
+                y: 0,
+                duration: 0.6,
+                delay: i * 0.1
+            });
+        });
+
+        function scrollToSection(id) {
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Transposition Cipher Implementation
+        function transposition_encrypt(plaintext, key) {
+            let ciphertext = new Array(key).fill('');
+            
+            for (let col = 0; col < key; col++) {
+                let pointer = col;
+                while (pointer < plaintext.length) {
+                    ciphertext[col] += plaintext[pointer];
+                    pointer += key;
+                }
+            }
+            
+            return ciphertext.join('');
+        }
+
+        function transposition_decrypt(ciphertext, key) {
+            const len = ciphertext.length;
+            const num_rows = Math.floor(len / key);
+            const extra_chars = len % key;
+            
+            const col_lengths = [];
+            for (let i = 0; i < key; i++) {
+                col_lengths.push(i < extra_chars ? num_rows + 1 : num_rows);
+            }
+            
+            const columns = [];
+            let index = 0;
+            for (let length of col_lengths) {
+                columns.push(ciphertext.substring(index, index + length));
+                index += length;
+            }
+            
+            let plaintext = "";
+            for (let row = 0; row < num_rows + 1; row++) {
+                for (let col of columns) {
+                    if (row < col.length) {
+                        plaintext += col[row];
+                    }
+                }
+            }
+            
+            return plaintext;
+        }
+
+        function runCipher() {
+            const text = document.getElementById('input-text').value || 'HELLOWORLD';
+            const key = parseInt(document.getElementById('input-key').value) || 4;
+            
+            const encrypted = transposition_encrypt(text, key);
+            const decrypted = transposition_decrypt(encrypted, key);
+            
+            // Display encrypted and decrypted
+            document.getElementById('output-encrypted').textContent = encrypted;
+            document.getElementById('output-decrypted').textContent = decrypted;
+            
+            // Display grid
+            const gridContainer = document.getElementById('output-grid');
+            const num_rows = Math.ceil(text.length / key);
+            let gridHTML = '<div class="grid gap-1" style="grid-template-columns: repeat(' + key + ', minmax(0, 1fr));">';
+            
+            for (let r = 0; r < num_rows; r++) {
+                for (let c = 0; c < key; c++) {
+                    const idx = r * key + c;
+                    const char = idx < text.length ? text[idx] : '-';
+                    const isEmpty = idx >= text.length;
+                    gridHTML += `<div class="grid-cell ${isEmpty ? 'bg-gray-500/20 text-gray-600' : 'bg-purple-500/20 text-purple-400'} ${!isEmpty ? 'col-highlight' : ''}">${char}</div>`;
+                }
+            }
+            gridHTML += '</div>';
+            gridContainer.innerHTML = gridHTML;
+            
+            // Display column distribution
+            const stepsContainer = document.getElementById('step-visualization');
+            stepsContainer.innerHTML = '';
+            
+            for (let col = 0; col < key; col++) {
+                let colText = '';
+                let pointer = col;
+                while (pointer < text.length) {
+                    colText += text[pointer];
+                    pointer += key;
+                }
+                
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-4 bg-white/5 rounded-lg p-3 border border-white/10';
+                div.innerHTML = `
+                    <div class="w-24 text-purple-400 font-bold">العمود ${col}:</div>
+                    <div class="flex-1 code-font text-white">${colText.split('').join(' ')}</div>
+                    <div class="text-green-400 font-bold">→ ${colText}</div>
+                `;
+                stepsContainer.appendChild(div);
+            }
+        }
+
+        // Initialize
+        window.addEventListener('load', () => {
+            runCipher();
+        });
+
+        // Live update
+        let debounceTimer;
+        ['input-text', 'input-key'].forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(runCipher, 300);
+            });
+        });
+    </script>
+</body>
+</html>
